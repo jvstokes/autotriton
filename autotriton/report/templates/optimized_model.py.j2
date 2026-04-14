@@ -1,0 +1,55 @@
+"""
+AutoTriton optimized model: {{ model_name }}
+Run ID: {{ run_id }}
+Total speedup: {{ total_speedup }}x
+Generated: {{ timestamp }}
+"""
+
+import torch
+import torch.nn as nn
+
+# ---------------------------------------------------------------------------
+# Kernel imports
+# ---------------------------------------------------------------------------
+
+{{ kernel_imports if kernel_imports else "# (no optimized kernels)" }}
+
+# ---------------------------------------------------------------------------
+# Autograd wrappers
+# ---------------------------------------------------------------------------
+
+{{ autograd_wrappers if autograd_wrappers else "# (no autograd wrappers)" }}
+
+# ---------------------------------------------------------------------------
+# Model patching
+# ---------------------------------------------------------------------------
+
+def patch_model(model):
+    """Apply AutoTriton optimizations to the model.
+
+    Usage::
+
+        from optimized_model import patch_model
+        model = patch_model(model)
+    """
+    {{ patch_code }}
+    return model
+
+
+if __name__ == "__main__":
+    print("AutoTriton optimized model: {{ model_name }}")
+    print("Run ID: {{ run_id }}")
+    print("Total speedup: {{ total_speedup }}x")
+    print()
+{% if successful|length > 0 %}
+    print("Optimized ops:")
+    {% for o in successful %}
+    print("  - {{ o.op.op_name }}: {{ '%.2f' | format(o.best_kernel.speedup) }}x")
+    {% endfor %}
+{% else %}
+    print("No ops were optimized in this run.")
+{% endif %}
+    print()
+    print("Usage:")
+    print("  from optimized_model import patch_model")
+    print("  model = patch_model(your_model)")

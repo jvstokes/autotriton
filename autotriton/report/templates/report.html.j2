@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoTriton Report &mdash; {{ report.model_name }}</title>
+<style>
+  :root {
+    --bg: #f8f9fa;
+    --surface: #ffffff;
+    --surface-alt: #f1f3f5;
+    --border: #dee2e6;
+    --text: #212529;
+    --text-muted: #6c757d;
+    --primary: #4263eb;
+    --primary-light: #dbe4ff;
+    --green: #2b8a3e;
+    --green-bg: #d3f9d8;
+    --red: #c92a2a;
+    --red-bg: #ffe3e3;
+    --yellow: #e67700;
+    --yellow-bg: #fff3bf;
+    --mono: "SF Mono", "Cascadia Code", "Fira Code", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --radius: 8px;
+    --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    color: var(--text);
+    background: var(--bg);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---- Header ---- */
+  .header {
+    background: linear-gradient(135deg, #1a1b3a 0%, #2d2f6e 100%);
+    color: #fff;
+    padding: 40px 0 32px;
+  }
+  .header h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; }
+  .header .subtitle { opacity: 0.7; font-size: 14px; margin-top: 4px; }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-top: 24px;
+  }
+  .meta-card {
+    background: rgba(255,255,255,.1);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+  }
+  .meta-card .label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.6; }
+  .meta-card .value { font-size: 20px; font-weight: 600; margin-top: 2px; font-family: var(--mono); }
+
+  /* ---- Dashboard ---- */
+  .dashboard {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 24px;
+    margin: 32px 0;
+  }
+  @media (max-width: 800px) {
+    .dashboard { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 24px;
+  }
+  .card h2 { font-size: 16px; font-weight: 600; margin-bottom: 16px; color: var(--text); }
+
+  /* Bar chart */
+  .bar-chart { display: flex; flex-direction: column; gap: 12px; }
+  .bar-row { display: flex; align-items: center; gap: 12px; }
+  .bar-label {
+    width: 140px; min-width: 140px;
+    font-size: 13px; font-family: var(--mono);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    text-align: right;
+  }
+  .bar-track {
+    flex: 1; height: 24px;
+    background: var(--surface-alt);
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width .4s ease;
+    min-width: 2px;
+  }
+  .bar-fill.positive { background: linear-gradient(90deg, #51cf66, #2b8a3e); }
+  .bar-fill.negative { background: linear-gradient(90deg, #ff8787, #c92a2a); }
+  .bar-fill.neutral  { background: #adb5bd; }
+  .bar-value {
+    font-size: 12px; font-weight: 600; font-family: var(--mono);
+    min-width: 60px;
+  }
+  .bar-value.positive { color: var(--green); }
+  .bar-value.negative { color: var(--red); }
+
+  /* Stat boxes */
+  .stats { display: flex; flex-direction: column; gap: 16px; }
+  .stat-box {
+    text-align: center;
+    padding: 20px;
+    border-radius: var(--radius);
+  }
+  .stat-box .stat-val { font-size: 36px; font-weight: 700; font-family: var(--mono); }
+  .stat-box .stat-label { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+  .stat-box.primary { background: var(--primary-light); }
+  .stat-box.primary .stat-val { color: var(--primary); }
+  .stat-box.success { background: var(--green-bg); }
+  .stat-box.success .stat-val { color: var(--green); }
+
+  /* ---- Op Detail ---- */
+  .op-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    margin-bottom: 24px;
+    overflow: hidden;
+  }
+  .op-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 24px;
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+  }
+  .op-header:hover { background: #e9ecef; }
+  .op-header h3 { font-size: 16px; font-weight: 600; font-family: var(--mono); }
+  .op-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: var(--mono);
+  }
+  .op-badge.green { background: var(--green-bg); color: var(--green); }
+  .op-badge.red { background: var(--red-bg); color: var(--red); }
+  .op-badge.yellow { background: var(--yellow-bg); color: var(--yellow); }
+
+  .op-body { padding: 24px; display: none; }
+  .op-section.open .op-body { display: block; }
+  .op-section.open .op-header .chevron { transform: rotate(180deg); }
+  .chevron { transition: transform .2s ease; font-size: 18px; }
+
+  /* Info grid */
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .info-item .info-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); }
+  .info-item .info-value { font-size: 15px; font-weight: 600; font-family: var(--mono); }
+
+  /* Code side by side */
+  .code-compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  @media (max-width: 800px) {
+    .code-compare { grid-template-columns: 1fr; }
+  }
+  .code-panel {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .code-panel-header {
+    background: #343a40;
+    color: #fff;
+    padding: 8px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .code-panel pre {
+    margin: 0;
+    padding: 14px;
+    background: #1e1e2e;
+    color: #cdd6f4;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.5;
+    overflow-x: auto;
+    max-height: 400px;
+  }
+  /* Basic syntax highlight classes */
+  .kw { color: #cba6f7; }   /* keyword */
+  .fn { color: #89b4fa; }   /* function */
+  .st { color: #a6e3a1; }   /* string */
+  .cm { color: #6c7086; font-style: italic; }  /* comment */
+  .nb { color: #fab387; }   /* number / builtin */
+  .op { color: #89dceb; }   /* operator */
+  .dc { color: #f38ba8; }   /* decorator */
+
+  /* Iteration table */
+  .iter-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin-bottom: 24px;
+  }
+  .iter-table th {
+    background: var(--surface-alt);
+    text-align: left;
+    padding: 10px 12px;
+    font-weight: 600;
+    border-bottom: 2px solid var(--border);
+    white-space: nowrap;
+  }
+  .iter-table td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .iter-table tr:hover { background: #f8f9fa; }
+  .status-correct { color: var(--green); font-weight: 600; }
+  .status-incorrect { color: var(--red); font-weight: 600; }
+  .status-error { color: var(--yellow); font-weight: 600; }
+
+  /* Roofline */
+  .roofline-bar {
+    height: 10px;
+    border-radius: 5px;
+    background: var(--surface-alt);
+    position: relative;
+    margin-top: 4px;
+    overflow: hidden;
+  }
+  .roofline-fill {
+    height: 100%;
+    border-radius: 5px;
+  }
+
+  /* Rationale box */
+  .rationale {
+    background: var(--surface-alt);
+    border-left: 3px solid var(--primary);
+    padding: 14px 18px;
+    border-radius: 0 var(--radius) var(--radius) 0;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .rationale strong { display: block; margin-bottom: 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    padding: 24px 0 40px;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-muted);
+  }
+  .empty-state h2 { font-size: 20px; margin-bottom: 8px; color: var(--text); }
+</style>
+</head>
+<body>
+
+<!-- ================================================================ -->
+<!-- HEADER                                                           -->
+<!-- ================================================================ -->
+<div class="header">
+  <div class="container">
+    <h1>AutoTriton</h1>
+    <div class="subtitle">Optimization Report</div>
+    <div class="meta-grid">
+      <div class="meta-card">
+        <div class="label">Model</div>
+        <div class="value">{{ report.model_name }}</div>
+      </div>
+      <div class="meta-card">
+        <div class="label">Run ID</div>
+        <div class="value" style="font-size:14px;">{{ report.run_id }}</div>
+      </div>
+      <div class="meta-card">
+        <div class="label">GPU</div>
+        <div class="value" style="font-size:16px;">{{ report.device_info.get("gpu_name", "Unknown") }}</div>
+      </div>
+      <div class="meta-card">
+        <div class="label">GPU Memory</div>
+        <div class="value">
+          {% if report.device_info.get("memory_gb") %}
+            {{ "%.1f" | format(report.device_info["memory_gb"]) }} GB
+          {% else %}
+            N/A
+          {% endif %}
+        </div>
+      </div>
+      <div class="meta-card">
+        <div class="label">Compute Capability</div>
+        <div class="value">
+          {{ report.device_info.get("compute_capability", "N/A") }}
+        </div>
+      </div>
+      <div class="meta-card">
+        <div class="label">Wall Time</div>
+        <div class="value">{{ "%.1f" | format(report.wall_time_s) }}s</div>
+      </div>
+      <div class="meta-card">
+        <div class="label">Generated</div>
+        <div class="value" style="font-size:14px;">{{ timestamp }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================================ -->
+<!-- DASHBOARD                                                        -->
+<!-- ================================================================ -->
+<div class="container">
+
+{% if successful|length == 0 and attempted == 0 %}
+  <div class="empty-state">
+    <h2>No operations were attempted</h2>
+    <p>The pipeline did not produce any refinement outcomes for this run.</p>
+  </div>
+{% else %}
+
+  <div class="dashboard">
+    <!-- Bar chart -->
+    <div class="card">
+      <h2>Per-Op Speedup</h2>
+      {% if successful|length == 0 %}
+        <p style="color:var(--text-muted);">No ops achieved a speedup greater than 1x.</p>
+      {% else %}
+        <div class="bar-chart">
+          {% set max_speedup = namespace(val=1.0) %}
+          {% for o in report.outcomes if o.best_kernel and o.best_kernel.speedup %}
+            {% if o.best_kernel.speedup > max_speedup.val %}
+              {% set max_speedup.val = o.best_kernel.speedup %}
+            {% endif %}
+          {% endfor %}
+          {% for o in report.outcomes if o.best_kernel and o.best_kernel.speedup %}
+            {% set sp = o.best_kernel.speedup %}
+            {% set pct = (sp / max_speedup.val * 100) | int %}
+            <div class="bar-row">
+              <div class="bar-label" title="{{ o.op.op_name }}">{{ o.op.op_name }}</div>
+              <div class="bar-track">
+                <div class="bar-fill {{ 'positive' if sp >= 1.0 else 'negative' }}" style="width:{{ pct }}%"></div>
+              </div>
+              <div class="bar-value {{ 'positive' if sp >= 1.0 else 'negative' }}">{{ "%.2f" | format(sp) }}x</div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Stats -->
+    <div class="stats">
+      <div class="card stat-box primary">
+        <div class="stat-val">
+          {% if report.total_speedup is not none %}
+            {{ "%.2f" | format(report.total_speedup) }}x
+          {% else %}
+            N/A
+          {% endif %}
+        </div>
+        <div class="stat-label">Total Speedup</div>
+      </div>
+      <div class="card stat-box success">
+        <div class="stat-val">{{ optimized_count }} / {{ attempted }}</div>
+        <div class="stat-label">Ops Optimized</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================ -->
+  <!-- PER-OP DETAILS                                                   -->
+  <!-- ================================================================ -->
+  <h2 style="font-size:18px; margin-bottom:16px;">Operation Details</h2>
+
+  {% for outcome in report.outcomes %}
+    {% set kernel = outcome.best_kernel %}
+    {% set profile_op = None %}
+    {% for p in report.profile.ops if p.name == outcome.op.op_name %}
+      {% set profile_op = p %}
+    {% endfor %}
+
+    <div class="op-section{{ ' open' if loop.first else '' }}">
+      <div class="op-header" onclick="this.parentElement.classList.toggle('open')">
+        <h3>{{ outcome.op.op_name }}</h3>
+        <div>
+          {% if kernel and kernel.correct and kernel.speedup and kernel.speedup > 1.0 %}
+            <span class="op-badge green">{{ "%.2f" | format(kernel.speedup) }}x speedup</span>
+          {% elif kernel and kernel.correct and kernel.speedup %}
+            <span class="op-badge yellow">{{ "%.2f" | format(kernel.speedup) }}x (regression)</span>
+          {% elif kernel and not kernel.correct %}
+            <span class="op-badge red">incorrect</span>
+          {% else %}
+            <span class="op-badge red">failed</span>
+          {% endif %}
+          <span class="chevron">&#9660;</span>
+        </div>
+      </div>
+
+      <div class="op-body">
+        <!-- Info grid -->
+        <div class="info-grid">
+          {% if profile_op %}
+            <div class="info-item">
+              <div class="info-label">CUDA Time</div>
+              <div class="info-value">{{ "%.3f" | format(profile_op.self_cuda_ms) }} ms</div>
+            </div>
+            <div class="info-item">
+              <div class="info-label">% of Total</div>
+              <div class="info-value">{{ "%.1f" | format(profile_op.pct_of_total) }}%</div>
+            </div>
+            <div class="info-item">
+              <div class="info-label">Bound</div>
+              <div class="info-value">{{ "memory" if profile_op.memory_bound else "compute" }}</div>
+            </div>
+            <div class="info-item">
+              <div class="info-label">Arithmetic Intensity</div>
+              <div class="info-value">{{ "%.1f" | format(profile_op.arithmetic_intensity) }}</div>
+            </div>
+          {% endif %}
+          {% if kernel %}
+            <div class="info-item">
+              <div class="info-label">Kernel Latency</div>
+              <div class="info-value">{{ "%.3f" | format(kernel.latency_ms) if kernel.latency_ms else "N/A" }} ms</div>
+            </div>
+            <div class="info-item">
+              <div class="info-label">Reference Latency</div>
+              <div class="info-value">{{ "%.3f" | format(kernel.ref_latency_ms) if kernel.ref_latency_ms else "N/A" }} ms</div>
+            </div>
+          {% endif %}
+          <div class="info-item">
+            <div class="info-label">Iterations</div>
+            <div class="info-value">{{ outcome.all_iterations | length }}</div>
+          </div>
+          <div class="info-item">
+            <div class="info-label">Stop Reason</div>
+            <div class="info-value" style="font-size:13px;">{{ outcome.stop_reason or "N/A" }}</div>
+          </div>
+        </div>
+
+        <!-- Roofline analysis -->
+        {% if profile_op and profile_op.estimated_bytes > 0 %}
+        <div style="margin-bottom:24px;">
+          <h4 style="font-size:14px; margin-bottom:10px;">Roofline Analysis</h4>
+          <div class="info-grid" style="margin-bottom:8px;">
+            <div class="info-item">
+              <div class="info-label">Est. FLOPs</div>
+              <div class="info-value">{{ "%.2e" | format(profile_op.estimated_flops) }}</div>
+            </div>
+            <div class="info-item">
+              <div class="info-label">Est. Bytes</div>
+              <div class="info-value">{{ "%.2e" | format(profile_op.estimated_bytes) }}</div>
+            </div>
+          </div>
+          {% if kernel and kernel.latency_ms and kernel.latency_ms > 0 %}
+            {% set achieved_bw = profile_op.estimated_bytes / (kernel.latency_ms / 1000.0) / 1e9 %}
+            {% set peak_bw = report.device_info.get("peak_bandwidth_gbps", 1000) %}
+            {% set bw_pct = (achieved_bw / peak_bw * 100) | int %}
+            {% set bw_pct = [bw_pct, 100] | min %}
+            <div style="margin-bottom:8px;">
+              <span style="font-size:12px; color:var(--text-muted);">Bandwidth utilization: {{ "%.0f" | format(achieved_bw) }} / {{ peak_bw }} GB/s ({{ bw_pct }}%)</span>
+              <div class="roofline-bar">
+                <div class="roofline-fill" style="width:{{ bw_pct }}%; background:{{ 'var(--green)' if bw_pct > 60 else 'var(--yellow)' if bw_pct > 30 else 'var(--red)' }};"></div>
+              </div>
+            </div>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- Code comparison -->
+        {% if kernel %}
+        <div class="code-compare">
+          <div class="code-panel">
+            <div class="code-panel-header">PyTorch Reference</div>
+            <pre><code>{{ outcome.op.reference_source }}</code></pre>
+          </div>
+          <div class="code-panel">
+            <div class="code-panel-header">Triton Kernel</div>
+            <pre><code>{{ kernel.kernel_source }}</code></pre>
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- Iteration history -->
+        {% if outcome.all_iterations | length > 0 %}
+        <h4 style="font-size:14px; margin-bottom:10px;">Iteration History</h4>
+        <div style="overflow-x:auto; margin-bottom:24px;">
+          <table class="iter-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Approach</th>
+                <th>Compiled</th>
+                <th>Correct</th>
+                <th>Speedup</th>
+                <th>Error</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for it in outcome.all_iterations %}
+              <tr>
+                <td>{{ it.iteration }}</td>
+                <td style="max-width:300px;">{{ it.rationale[:120] }}{{ "..." if it.rationale|length > 120 else "" }}</td>
+                <td>
+                  {% if it.compiled %}
+                    <span class="status-correct">yes</span>
+                  {% else %}
+                    <span class="status-error">no</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if it.correct %}
+                    <span class="status-correct">pass</span>
+                  {% else %}
+                    <span class="status-incorrect">fail</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if it.speedup %}
+                    <span class="{{ 'status-correct' if it.speedup >= 1.0 else 'status-incorrect' }}">{{ "%.2f" | format(it.speedup) }}x</span>
+                  {% else %}
+                    <span style="color:var(--text-muted);">-</span>
+                  {% endif %}
+                </td>
+                <td style="font-size:12px; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="{{ it.error or '' }}">
+                  {{ it.error[:80] if it.error else "" }}{{ "..." if it.error and it.error|length > 80 else "" }}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+
+        <!-- Best kernel rationale -->
+        {% if kernel and kernel.rationale %}
+        <div class="rationale">
+          <strong>Best Kernel Rationale</strong>
+          {{ kernel.rationale }}
+        </div>
+        {% endif %}
+
+        {% if kernel and kernel.expected_impact %}
+        <div class="rationale" style="margin-top:12px; border-left-color:var(--green);">
+          <strong>Expected Impact</strong>
+          {{ kernel.expected_impact }}
+        </div>
+        {% endif %}
+
+      </div>
+    </div>
+  {% endfor %}
+
+{% endif %}
+</div>
+
+<!-- ================================================================ -->
+<!-- FOOTER                                                           -->
+<!-- ================================================================ -->
+<div class="footer">
+  <div class="container">
+    Generated by AutoTriton &mdash; {{ timestamp }}
+  </div>
+</div>
+
+<script>
+// All op sections are togglable via the onclick on .op-header (inline above).
+// No external JS dependencies.
+</script>
+</body>
+</html>

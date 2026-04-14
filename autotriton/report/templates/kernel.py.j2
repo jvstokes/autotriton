@@ -1,0 +1,85 @@
+"""
+AutoTriton generated kernel: {{ op_name }}
+Speedup: {{ speedup }}x over PyTorch reference
+Validated shapes: {{ validated_shapes }}
+Generated: {{ timestamp }}
+"""
+
+import torch
+import triton
+import triton.language as tl
+
+# ---------------------------------------------------------------------------
+# Triton kernel
+# ---------------------------------------------------------------------------
+
+{{ kernel_code }}
+
+# ---------------------------------------------------------------------------
+# Wrapper (callable from PyTorch)
+# ---------------------------------------------------------------------------
+
+{{ wrapper_code }}
+
+
+def triton_wrapper({{ calling_convention }}):
+    """Entry point matching the original op signature."""
+    return wrapper({{ calling_convention }})
+
+
+# ---------------------------------------------------------------------------
+# Reference implementation
+# ---------------------------------------------------------------------------
+
+def reference_impl({{ calling_convention }}):
+    """Original PyTorch implementation for comparison."""
+{{ reference_source | indent(4, first=True) }}
+
+
+# ---------------------------------------------------------------------------
+# Quick benchmark
+# ---------------------------------------------------------------------------
+
+if __name__ == "__main__":
+    import time
+
+{% if shape_info %}
+    # Build example inputs from validated shapes
+    inputs = []
+    {% for name, shape in shape_info.items() %}
+    {{ name }} = torch.randn({{ shape }}, device="cuda", dtype=torch.{{ dtype_info.get(name, "float32") if dtype_info else "float32" }})
+    inputs.append({{ name }})
+    {% endfor %}
+{% else %}
+    print("No shape info recorded -- supply your own inputs.")
+    import sys
+    sys.exit(0)
+{% endif %}
+
+    # Warm-up
+    for _ in range(10):
+        triton_wrapper(*inputs)
+        reference_impl(*inputs)
+    torch.cuda.synchronize()
+
+    N = 100
+
+    # Triton timing
+    torch.cuda.synchronize()
+    t0 = time.perf_counter()
+    for _ in range(N):
+        triton_wrapper(*inputs)
+    torch.cuda.synchronize()
+    triton_ms = (time.perf_counter() - t0) / N * 1000
+
+    # Reference timing
+    torch.cuda.synchronize()
+    t0 = time.perf_counter()
+    for _ in range(N):
+        reference_impl(*inputs)
+    torch.cuda.synchronize()
+    ref_ms = (time.perf_counter() - t0) / N * 1000
+
+    print(f"Triton:    {triton_ms:.4f} ms")
+    print(f"Reference: {ref_ms:.4f} ms")
+    print(f"Speedup:   {ref_ms / triton_ms:.2f}x")
